@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数字排排队：把数放到数线图上</title>
+  <style>
+    :root {
+      --bg1: #e8f7ff;
+      --bg2: #fff7e6;
+      --card: #ffffff;
+      --ink: #2c3e50;
+      --primary: #4b8cff;
+      --primary-soft: #dce9ff;
+      --accent: #ff9f43;
+      --ok: #1ea97c;
+      --warn: #ff6b6b;
+      --line: #5a6c7d;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "PingFang SC", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      background: linear-gradient(135deg, var(--bg1), var(--bg2));
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 18px 14px 32px;
+    }
+
+    .panel {
+      background: rgba(255,255,255,0.82);
+      border-radius: 24px;
+      padding: 18px;
+      box-shadow: 0 10px 30px rgba(75, 140, 255, 0.12);
+      border: 2px solid #ffffff;
+    }
+
+    h1 {
+      margin: 2px 0 8px;
+      text-align: center;
+      font-size: clamp(32px, 5vw, 48px);
+      color: #3e67cf;
+    }
+
+    .subtitle {
+      margin: 0;
+      text-align: center;
+      font-size: clamp(18px, 2.6vw, 24px);
+      font-weight: 700;
+    }
+
+    .tip-box {
+      margin: 14px auto 4px;
+      max-width: 760px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 10px 14px;
+      font-size: clamp(16px, 2.1vw, 22px);
+      border: 2px dashed #a5c2ff;
+      text-align: center;
+    }
+
+    .cards {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: 10px;
+    }
+
+    .num-btn {
+      border: none;
+      border-radius: 16px;
+      background: var(--card);
+      font-size: clamp(30px, 4.5vw, 42px);
+      font-weight: 800;
+      color: #35507a;
+      min-height: 88px;
+      box-shadow: 0 5px 12px rgba(53, 80, 122, 0.12);
+      cursor: pointer;
+      transition: transform .15s ease, box-shadow .15s ease, background .15s ease;
+      touch-action: manipulation;
+    }
+
+    .num-btn:active { transform: scale(0.98); }
+
+    .num-btn.selected {
+      background: var(--primary-soft);
+      outline: 4px solid var(--primary);
+      transform: translateY(-2px);
+    }
+
+    .num-btn.used {
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .line-zone {
+      margin-top: 18px;
+      background: #fff;
+      border-radius: 18px;
+      padding: 20px 12px 24px;
+      border: 2px solid #e7efff;
+    }
+
+    .line-wrap {
+      position: relative;
+      padding: 12px 4% 0;
+    }
+
+    .number-line {
+      position: relative;
+      height: 12px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #8fb1ff, #6b91ef);
+    }
+
+    .tick {
+      position: absolute;
+      top: -8px;
+      width: 4px;
+      height: 28px;
+      background: var(--line);
+      border-radius: 4px;
+      transform: translateX(-50%);
+    }
+
+    .tick-label {
+      position: absolute;
+      top: 22px;
+      transform: translateX(-50%);
+      font-size: clamp(16px, 2vw, 22px);
+      font-weight: 800;
+      color: #35507a;
+    }
+
+    .slots {
+      margin-top: 36px;
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+    }
+
+    .slot {
+      min-height: 92px;
+      border: 3px dashed #9eb8f1;
+      border-radius: 16px;
+      background: #f9fbff;
+      font-size: clamp(30px, 4.3vw, 42px);
+      font-weight: 800;
+      color: #35507a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background .15s ease, transform .15s ease;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .slot:hover, .slot.active { background: #eef4ff; }
+    .slot:active { transform: scale(0.98); }
+
+    .controls {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(120px, 1fr));
+      gap: 10px;
+    }
+
+    .action {
+      border: none;
+      border-radius: 16px;
+      min-height: 64px;
+      font-size: clamp(22px, 2.7vw, 30px);
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.12);
+      touch-action: manipulation;
+    }
+
+    .check { background: var(--ok); }
+    .clear { background: #f7b733; }
+    .newset { background: #7a78ff; }
+
+    .feedback {
+      margin-top: 14px;
+      border-radius: 16px;
+      padding: 12px 14px;
+      min-height: 74px;
+      background: #fff;
+      border: 2px solid #e6ecff;
+      font-size: clamp(18px, 2.3vw, 24px);
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .msg.ok { color: #0d8f68; }
+    .msg.warn { color: #c35656; }
+    .tries {
+      background: #f4f7ff;
+      border-radius: 999px;
+      padding: 8px 12px;
+      font-size: clamp(16px, 2vw, 20px);
+    }
+
+    .celebrate {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .star {
+      position: absolute;
+      font-size: 24px;
+      animation: fall 900ms ease-out forwards;
+      opacity: 0;
+    }
+
+    @keyframes fall {
+      0% { transform: translateY(-20px) scale(0.6); opacity: 0; }
+      20% { opacity: 1; }
+      100% { transform: translateY(90px) scale(1.2); opacity: 0; }
+    }
+
+    @media (max-width: 640px) {
+      .controls { grid-template-columns: 1fr; }
+      .slots { gap: 8px; }
+      .slot { min-height: 76px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <h1>数字排排队 🚂</h1>
+      <p class="subtitle">把数字放到数线上，从小到大排一排吧！</p>
+      <div class="tip-box">小提示：数线上的数，越往右越大，越往左越小。</div>
+
+      <section class="cards" id="cards" aria-label="数字卡片区"></section>
+
+      <section class="line-zone" aria-label="数线图区">
+        <div class="line-wrap">
+          <div class="number-line">
+            <span class="tick" style="left:0%"></span>
+            <span class="tick" style="left:50%"></span>
+            <span class="tick" style="left:100%"></span>
+            <span class="tick-label" style="left:0%">0</span>
+            <span class="tick-label" style="left:50%">50</span>
+            <span class="tick-label" style="left:100%">100</span>
+          </div>
+          <div class="slots" id="slots"></div>
+        </div>
+      </section>
+
+      <section class="controls">
+        <button class="action check" id="checkBtn">我排好了</button>
+        <button class="action clear" id="clearBtn">清空重排</button>
+        <button class="action newset" id="newBtn">再来一组</button>
+      </section>
+
+      <section class="feedback">
+        <span class="msg" id="message">请先点击一个数字，再点击数线空位。</span>
+        <span class="tries" id="tries">本轮尝试：0次</span>
+      </section>
+    </div>
+  </div>
+  <div class="celebrate" id="celebrate"></div>
+
+  <script>
+    const cardsEl = document.getElementById('cards');
+    const slotsEl = document.getElementById('slots');
+    const msgEl = document.getElementById('message');
+    const triesEl = document.getElementById('tries');
+    const celebrateEl = document.getElementById('celebrate');
+
+    const hints = [
+      '再想一想：越靠左的数应该越小，越靠右的数应该越大。',
+      '先找最小的数，它应该站在最左边。',
+      '最大的数应该更靠近100。',
+      '中间的数可以看看它离50近不近。',
+      '看看这两个数，谁离0更近呢？'
+    ];
+
+    let numbers = [];
+    let selectedNumber = null;
+    let placements = [null, null, null, null, null];
+    let tries = 0;
+
+    function randomInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    function pickUnique(count, min, max, ban = new Set()) {
+      const result = [];
+      while (result.length < count) {
+        const n = randomInt(min, max);
+        if (!ban.has(n)) {
+          ban.add(n);
+          result.push(n);
+        }
+      }
+      return result;
+    }
+
+    function shuffle(arr) {
+      const clone = [...arr];
+      for (let i = clone.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [clone[i], clone[j]] = [clone[j], clone[i]];
+      }
+      return clone;
+    }
+
+    function generateSet() {
+      const used = new Set();
+      const small = pickUnique(2, 1, 35, used);
+      const middle = pickUnique(1, 36, 65, used);
+      const big = pickUnique(2, 66, 100, used);
+      numbers = shuffle([...small, ...middle, ...big]);
+      selectedNumber = null;
+      placements = [null, null, null, null, null];
+      tries = 0;
+      setMessage('新的一组来啦！请把数字从小到大排队。', '');
+      render();
+    }
+
+    function setMessage(text, type = '') {
+      msgEl.textContent = text;
+      msgEl.className = `msg ${type}`.trim();
+    }
+
+    function renderCards() {
+      cardsEl.innerHTML = '';
+      numbers.forEach((num) => {
+        const isUsed = placements.includes(num);
+        const btn = document.createElement('button');
+        btn.className = `num-btn ${selectedNumber === num ? 'selected' : ''} ${isUsed ? 'used' : ''}`;
+        btn.textContent = num;
+        btn.setAttribute('aria-label', `数字 ${num}`);
+        btn.disabled = isUsed;
+        btn.addEventListener('click', () => {
+          selectedNumber = selectedNumber === num ? null : num;
+          renderCards();
+          renderSlots();
+          if (selectedNumber !== null) {
+            setMessage(`你选中了 ${selectedNumber}，请点一个空位放上去。`, '');
+          }
+        });
+        cardsEl.appendChild(btn);
+      });
+    }
+
+    function renderSlots() {
+      slotsEl.innerHTML = '';
+      placements.forEach((value, index) => {
+        const slot = document.createElement('div');
+        slot.className = `slot ${selectedNumber !== null ? 'active' : ''}`;
+        slot.textContent = value === null ? '＋' : value;
+        slot.setAttribute('role', 'button');
+        slot.setAttribute('aria-label', `第${index + 1}个位置`);
+        slot.addEventListener('click', () => {
+          if (selectedNumber === null && value !== null) {
+            placements[index] = null;
+            setMessage('已取回这个数字，请继续排队。', '');
+            render();
+            return;
+          }
+
+          if (selectedNumber === null) {
+            setMessage('先点击一个数字卡片，再点击空位。', 'warn');
+            return;
+          }
+
+          const existing = placements[index];
+          placements[index] = selectedNumber;
+          selectedNumber = existing;
+
+          if (existing !== null) {
+            setMessage(`已替换位置上的 ${existing}。你现在选中了 ${existing}。`, '');
+          } else {
+            setMessage('放好一个数字啦，继续加油！', '');
+          }
+
+          render();
+        });
+        slotsEl.appendChild(slot);
+      });
+    }
+
+    function render() {
+      renderCards();
+      renderSlots();
+      triesEl.textContent = `本轮尝试：${tries}次`;
+    }
+
+    function celebrate() {
+      celebrateEl.innerHTML = '';
+      const emojis = ['⭐', '✨', '🌟', '🎉', '😊'];
+      for (let i = 0; i < 24; i++) {
+        const star = document.createElement('span');
+        star.className = 'star';
+        star.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+        star.style.left = `${Math.random() * 100}%`;
+        star.style.top = `${Math.random() * 50}%`;
+        star.style.animationDelay = `${Math.random() * 150}ms`;
+        celebrateEl.appendChild(star);
+      }
+      setTimeout(() => (celebrateEl.innerHTML = ''), 1200);
+    }
+
+    function checkAnswer() {
+      tries += 1;
+      triesEl.textContent = `本轮尝试：${tries}次`;
+
+      if (placements.some(v => v === null)) {
+        setMessage('还有数字没有排队哦，先把5个数字都放上去吧！', 'warn');
+        return;
+      }
+
+      const ok = placements.every((v, i, arr) => i === 0 || arr[i - 1] <= v);
+      if (ok) {
+        setMessage('太棒啦！这些数字从小到大排队成功！', 'ok');
+        celebrate();
+      } else {
+        const hint = hints[Math.floor(Math.random() * hints.length)];
+        setMessage(hint, 'warn');
+      }
+    }
+
+    document.getElementById('checkBtn').addEventListener('click', checkAnswer);
+    document.getElementById('clearBtn').addEventListener('click', () => {
+      placements = [null, null, null, null, null];
+      selectedNumber = null;
+      setMessage('已清空，数字不变，再试一次吧！', '');
+      render();
+    });
+    document.getElementById('newBtn').addEventListener('click', generateSet);
+
+    generateSet();
+  </script>
+</body>
+</html>
